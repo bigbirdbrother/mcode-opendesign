@@ -36,12 +36,34 @@ agent 列表是 daemon 启动时读的。⌘Q 退出桌面端再重开（关窗�
 `id` 须匹配 `^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$`；`baseAgent` 必须是 daemon 认识的 agent 名，
 不认识会**整条跳过**且不报错。
 
+被跳过的条目在 daemon 日志里有痕迹（`skipping local profile`）：
+
+```bash
+grep -riE 'skipping local profile|not on PATH' \
+  "$HOME/Library/Application Support/Open Design/namespaces/release-stable/logs/daemon/" | tail -20
+```
+
 ## B. 模型列表不对
 
 ### B1. 显示的还是 kimi 的模型
 
-ACP 握手没成功。用 `mcode acp` 单独起一次看 stderr；确认 `mcode login` 完成
+ACP 握手没成功（或模型项被清洗掉）。用 `mcode acp` 单独起一次看 stderr；确认 `mcode login` 完成
 （已登录会回 `Already signed in with MiniMax.`）。
+
+**精确定位**：看 daemon 报的 `modelsSource`——
+
+```bash
+curl -s http://127.0.0.1:50126/api/agents | python3 -c "
+import sys,json
+for a in json.load(sys.stdin)['agents']:
+    if a.get('id')=='mcode':
+        print(a.get('modelsSource'), [m['id'] for m in a.get('models',[])])
+"
+```
+
+`fallback` 说明没走实时发现。回退链路是：
+`profile.models` → `normalizeModelOptions`（**有效项 ≤ 1 时返回 null**）→ 落回 base agent 的模型列表
+（我们的 baseAgent 是 kimi，所以看到的是 kimi 的 moonshot/kimi-k2 模型）。
 
 ### B2. `Model selection is not advertised.`
 
@@ -79,11 +101,21 @@ grep -c 'mcode:"svg"' "$APP/Contents/Resources/open-design-web-standalone/apps/w
 
 ### C2. 打完补丁还是 M
 
-按顺序排查：
+**先分清是哪种 M**：
+
+| 现象 | 是什么 | 处理 |
+|---|---|---|
+| 灰底、弱化色、等宽字体的纯文字 "M" | 真兜底渲染，CSS：`.agent-icon-fallback{background:var(--bg-subtle);color:var(--text-muted);font-family:var(--font-mono,monospace);font-weight:600;border-radius:var(--radius-sm)}` | 补丁没生效，走下面的排查 |
+| 粉色的圆角笔画 M | **默认素材本身就是 MiniMax 官方 M 字形 logo** | 不是 bug；要"完全不像字母"就 `python3 scripts/patch_agent_icon.py --style mascot --restart` |
+
+然后按顺序排查：
 
 1. **Chromium 缓存**：chunk 带 `immutable, max-age=31536000`。删
    `~/Library/Application Support/Open Design/namespaces/release-stable/user-data/session/Cache`
    和 `.../session/Code Cache`，或用 `scripts/patch_agent_icon.py --restart`。
+   判别技巧：先看**服务器返回的** chunk 里有没有 `mcode:"svg"`——
+   有就说明服务端没问题，问题在客户端缓存或渲染；再确认渲染进程确实请求了
+   `/agent-icons/mcode.svg`（Chromium 缓存目录里能搜到该 URL 的条目）。
 2. **环境变量没生效**：`launchctl getenv OD_WEB_STANDALONE_ROOT` 要有值，
    且指向的目录存在；OpenDesign 必须是在设置变量**之后**启动的。
 3. **web 进程还在用旧运行时**：看进程的 cwd

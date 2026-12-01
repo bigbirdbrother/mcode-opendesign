@@ -155,6 +155,55 @@ macOS 保护已签名的 bundle 不让别的身份的进程改写。实测 `/App
 OpenDesign 自己的 Next 运行时会把软 404 产物写进 bundle（`.next/server/app/<path>.*`），
 那些文件不在资源封印里。
 
+## 模型列表是怎么来的（live vs fallback）
+
+daemon 组装 agent 列表时，模型有两个来源，`/api/agents` 里以 `modelsSource` 标出：
+
+- `live` —— ACP 握手成功（`initialize` → `session/new`）后从 `configOptions` 里取 model 类别的选项。
+- `fallback` —— 握手失败或没返回模型时，用 profile 里的 `models` 兜底。
+
+**关键回退链路**：兜底列表经 `normalizeModelOptions` 处理，**有效项 ≤ 1 时返回 null**，
+于是直接落回 **base agent 的模型列表**——因为我们的 baseAgent 是 `kimi`，表现就是
+"模型列表显示成 kimi 的 moonshot/kimi-k2 模型"。
+
+所以"看到 kimi 的模型"有两条可能路径，都不是 mcode 自己的模型：
+1. 握手失败 → `modelsSource: fallback` → profile 兜底值无效 → 落回 base agent；
+2. 握手成功但模型项被清洗掉（≤1 条有效值）→ 同样落回 base agent。
+
+判据：
+
+```bash
+curl -s http://127.0.0.1:50126/api/agents | python3 -c "
+import sys,json
+d=json.load(sys.stdin)
+for a in d['agents']:
+    if a.get('id')=='mcode':
+        print('available      :', a.get('available'))
+        print('path           :', a.get('path'))
+        print('version        :', a.get('version'))
+        print('modelsSource   :', a.get('modelsSource'))
+        print('models         :', [m['id'] for m in a.get('models',[])])
+"
+```
+
+`modelsSource` 不是 `live` 就说明握手没成功（或模型值格式被清洗掉），先修握手再谈别的。
+
+## daemon 日志里的线索
+
+profile 条目被静默丢弃时，daemon 日志会有对应警告，能直接看出是哪个 gate 拦的：
+
+- `skipping local profile` —— `baseAgent` 不认识，或 `id` 不合法（`^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$`）
+- agent 标记为 `not on PATH` —— `bin` 解析不到（绝对路径、或不在搜索目录里）
+
+日志目录：
+`~/Library/Application Support/Open Design/namespaces/release-stable/logs/daemon/`
+
+## 渲染进程走的是 od:// 自定义协议
+
+Electron 渲染进程加载的是 `od://app/...`，由桌面端的 `handleOdRequest` 转发到 web 运行时。
+**这不影响图标补丁**——资源最终仍来自 web 服务（也就是被打了补丁的副本）。
+排查时不要因为 URL 是 `od://` 就以为补丁没生效；要看 web 服务实际返回的 chunk 内容。
+
 ## 端口与进程
 
 - daemon：监听 50126（`/api/agents` 在这里）

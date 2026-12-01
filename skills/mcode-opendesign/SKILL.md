@@ -28,6 +28,10 @@ OpenDesign 是 Electron 桌面端，daemon（Node）+ web 运行时（Next.js st
 - **是否要换图标**：用户只说"接入"就不用做；提到"图标是个字母"才做
 - **图标风格**：MiniMax 品牌标（矢量，和其它 agent 图标同风格，默认）还是 MiniMax Code 客户端吉祥物（PNG）
 
+**用户描述的症状要先当场复核**：可能是上一步已经修好了、也可能症状其实是另一回事
+（例如"图标是个 M 字母"可能是补丁没生效，也可能是默认素材本身就是 M 字形的官方 logo）。
+先确认现象还在，再决定做什么——否则会在已经修好的东西上重复动手。
+
 ## Procedure
 
 ### 阶段 0：先定位请求落在哪一层
@@ -129,7 +133,13 @@ agent 列表是 daemon **启动时**读的文件 → 桌面端和 daemon 都要�
 
 **验证要用 OpenDesign 自己发布的代码**（daemon 的 `resolveAgentLaunch` / `detectAcpModels`、
 web 运行时里的同名 chunk），不要自造 mock——mock 通过不代表 OpenDesign 真的能跑。
-具体命令见 `references/opendesign-internals.md`。
+
+```bash
+node scripts/verify_with_shipped_code.mjs            # 解析 + 模型发现 + 兜底 ID 交叉校验 + 图标端点
+node scripts/verify_with_shipped_code.mjs --attach   # 再跑一次真实 prompt（会消耗 token，按需选）
+```
+
+具体命令与内部机制见 `references/opendesign-internals.md`。
 
 ### 阶段 5（可选）：换正式图标
 
@@ -160,9 +170,18 @@ python3 scripts/patch_agent_icon.py --style mascot
 python3 scripts/patch_agent_icon.py --restore    # 还原：删副本、清环境变量、卸 LaunchAgent
 ```
 
-**坑：`/_next/static/chunks/*` 带 `immutable, max-age=31536000`**，不清 Chromium 缓存浏览器会继续用旧 JS，
-界面仍是 M。缓存目录：
+**坑：chunk 的 URL 不变 → 缓存命中 → 前端继续用旧 JS → 图标还是首字母。** 缓存目录：
 `~/Library/Application Support/Open Design/namespaces/release-stable/user-data/session/Cache`。
+清缓存比排查缓存便宜（<1 秒），先清再判断。判别顺序：先看服务器返回的 chunk 里有没有
+`mcode:"svg"`（有 → 服务端没问题，问题在客户端缓存或渲染），再看渲染进程有没有真的请求
+`/agent-icons/mcode.svg`。Chromium 缓存条目是 brotli/gzip 压缩的，硬解不划算。
+
+**图标看起来"还是像个 M 字母"？先分清是哪种 M：**
+
+| 现象 | 是什么 | 处理 |
+|---|---|---|
+| 灰底、弱化色、等宽字体的纯文字 "M" | 真兜底渲染（CSS `.agent-icon-fallback`） | 补丁没生效，回到上面几条排查 |
+| 粉色的圆角笔画 M | **默认素材本身**——MiniMax 官方品牌标就是 M 字形 | 不是 bug；要"完全不像字母"就 `--style mascot`（蓝色吉祥物） |
 
 **坑：副本按 OpenDesign 版本固定**（`~/.open-design/web-standalone/.mcode-icon-meta.json`）。
 OpenDesign 升级后要重跑脚本，否则继续用旧版 web 界面。
