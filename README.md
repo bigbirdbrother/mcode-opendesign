@@ -119,6 +119,18 @@ docs/
 
 完整机制与证据见 [docs/integration-guide.md](docs/integration-guide.md)。
 
+## 关于
+
+- **这是什么**：一个可复用 Skill 的源码仓库。把 MiniMax Code CLI（mcode）接进 OpenDesign，
+  让它走 mcode 的官方登录认证而不是裸 API Key，从而用得上每日签到积分、5 小时限额满后仍可续杯。
+- **适配目标版本**：OpenDesign v0.27.2（macOS arm64）、MiniMax Code CLI 0.8.0。
+  OpenDesign 升级后图标补丁需要重跑（脚本会自动检测版本）。
+- **改动范围**：默认方案只写 `~/.open-design/`、`~/.local/bin/` 和 `~/.open-design/web-standalone/`，
+  **不改** `/Applications/Open Design.app`（macOS 对已签名 bundle 有写保护，改了会破坏签名）。
+- **许可证**：尚未声明。你若要正式分发，建议补一个 MIT / Apache-2.0 的 `LICENSE` 文件。
+- **反馈**：发现机制有变（OpenDesign 升级后 chunk 结构、profile 字段白名单变化等），
+  提 issue 或直接改 `skills/mcode-opendesign/references/` 里的对应条目。
+
 ## 资料来源
 
 - OpenDesign 适配层契约：<https://github.com/nexu-io/open-design/blob/main/docs/agent-adapters.md>
