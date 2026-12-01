@@ -1,0 +1,17 @@
+{
+  "agents": [
+    {
+      "id": "mcode",
+      "name": "MiniMax Code CLI",
+      "baseAgent": "kimi",
+      "bin": "mcode",
+      "versionArgs": ["--version"],
+      "models": [
+        "m:minimax:MiniMax-M3.1-Flash:v:",
+        "m:minimax:MiniMax-M3.1-Flash:v:thinking",
+        "m:minimax:MiniMax-M3:v:",
+        "m:minimax:MiniMax-M3:v:thinking"
+      ]
+    }
+  ]
+}
