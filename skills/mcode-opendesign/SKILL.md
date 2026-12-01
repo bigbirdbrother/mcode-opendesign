@@ -2,10 +2,11 @@
 name: mcode-opendesign
 description: |
   让 OpenDesign 桌面端支持 MiniMax Code CLI (mcode)：把 mcode 注册成可选 agent、让模型列表显示 MiniMax 模型，并可把兜底的首字母图标换成正式图标。
+  走 mcode 是走官方登录认证而非裸 API Key，因此能用上 MiniMax Code 的每日签到积分，M Plan 5 小时限额满后仍可续杯。
   Use this skill whenever the user wants OpenDesign to run mcode / MiniMax Code CLI, says
   "让 OpenDesign 支持 mcode"、"给 OpenDesign 接入 MiniMax Code"、"mcode 驱动 OpenDesign"、
-  "OpenDesign 里加个 MiniMax agent"、"agent 图标只有一个 M 字母"，或要排查 OpenDesign 里
-  mcode 为什么不出现、模型列表不对。
+  "OpenDesign 里加个 MiniMax agent"、"agent 图标只有一个 M 字母"、"OpenDesign 接 MiniMax API Key 报 429"、
+  "M Plan 5 小时限额满了还能用吗"，或要排查 OpenDesign 里 mcode 为什么不出现、模型列表不对。
   Covers ~/.open-design/agents.local.json profiles, the ~/.local/bin/mcode shim, ACP model-ID
   format, and the icon patch via a patched web-runtime copy + OD_WEB_STANDALONE_ROOT.
   Do NOT use it to make Claude Code / Codex / OpenCode run MiniMax models instead (that is a
@@ -45,6 +46,10 @@ OpenDesign 支持 mcode 有三条路，成本与风险递增：
 | 3 | 源码级 runtime def，重新构建 OpenDesign | 要向上游提 PR / 长期维护 |
 
 判断：用户说"让它出现在选择器里 / 能跑任务" → 1；说"图标是个 M" → 2；说"给上游提 PR" → 3。
+
+**顺带把价值讲清楚**（用户常问"为什么不用直接填 API Key"）：填 API Key 走的是单独的 API 计费，
+用不到 MiniMax Code 的每日签到积分，M Plan 的 5 小时窗口一满就直接返回 429；
+走 mcode 是走 `mcode login` 的官方登录认证，5 小时限额满后可以用签到积分续杯。
 
 ### 阶段 1：注册 agent profile
 

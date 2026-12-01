@@ -1,11 +1,76 @@
 # mcode-opendesign
 
-让 **OpenDesign** 桌面端支持 **MiniMax Code CLI (mcode)**：把 mcode 注册成可选 agent、
-让模型列表显示 MiniMax 模型，并可把兜底的首字母图标换成正式图标。
+> 让 **OpenDesign** 用上 **MiniMax Code CLI（mcode）** 的官方认证额度，而不是裸 API Key。
 
-本仓库是一个可复用 Skill 的源码 —— 附带把 mcode 跑通所需的脚本与调研文档。
+## 为什么不要直接填 API Key
 
-> 核验环境：OpenDesign v0.27.2 (macOS arm64)、MiniMax Code CLI 0.8.0。
+OpenDesign 本身支持填 MiniMax API Key。但那条路有两个硬伤：
+
+|  | API Key 接入 | 本方案（走 mcode） |
+|---|---|---|
+| 鉴权方式 | 自己填 Key，单独计费 | `mcode login` 官方登录 |
+| 每日签到积分 | **用不到** | **可用** |
+| M Plan 5 小时限额跑满 | **直接返回 429** | 用签到积分**续杯**，照样能用 |
+
+也就是说：API 接入在 5 小时窗口用满的那一刻就断了；走 mcode 接入则可以用每日签到拿到的免费积分继续跑。
+
+![mcode 用量面板：5 小时限额已用 100%，周限额只用 25%，积分还有 4,688](docs/images/usage-quota-and-credits.png)
+
+*`mcode` 的用量面板：5 小时限额已用 100%（2 小时 7 分后重置），但周限额只用了 25%，积分还有 4,688 ——
+这份额度就是 API 接入拿不到、而走 mcode 能续上的部分。*
+
+## 跑起来长什么样
+
+装好之后，**mcode 会把 OpenDesign 识别成自己支持的 CLI**（`模型与提供商` → `你的 CLI`），MiniMax Code CLI 高亮可用：
+
+![mcode 的模型与提供商设置页，OpenDesign 在「你的 CLI」列表中](docs/images/mcode-cli-provider-list.png)
+
+OpenDesign 里选 `MiniMax Code CLI` 这个 agent，模型列表出的是 MiniMax 模型，任务正常跑：
+
+![OpenDesign 中调用 MiniMax Code CLI](docs/images/opendesign-running-mcode.png)
+
+*同一个 OpenDesign 会话里，agent 是 `MiniMax Code CLI`、模型是 `MiniMax-M3.1-Flash`，跑在 MiniMax Code 终端里。*
+
+## 它是怎么做到的
+
+OpenDesign 的 daemon 支持从本地 JSON 读自定义 agent 包装（**零改源码**）。本仓库提供一个 Skill，
+把 mcode 注册进去：写入 `~/.open-design/agents.local.json` 的 profile、在 daemon 一定能搜到的目录放一个
+转发脚本、实测 ACP 握手并把真实模型列表写进 profile。
+
+```
+mcode (官方登录)  ──ACP──▶  OpenDesign daemon  ──▶  UI 里可选的 "MiniMax Code CLI"
+```
+
+另外可选：把 agent 列表里那个兜底的首字母图标换成正式图标。
+
+## 快速开始
+
+```bash
+cd skills/mcode-opendesign
+
+# 1. 注册 agent（同时建 ~/.local/bin/mcode 转发脚本，并实测 ACP 握手）
+python3 scripts/setup_mcode_agent.py
+
+# 2. 换正式图标（同步可写副本 + 打补丁 + 设环境变量 + 装 LaunchAgent + 清缓存 + 重启）
+python3 scripts/patch_agent_icon.py --restart
+
+# 3. 验证（用 OpenDesign 自己发布的 daemon 代码）
+node scripts/verify_with_shipped_code.mjs
+node scripts/verify_with_shipped_code.mjs --attach   # 再跑一轮真实 prompt（会消耗 token）
+```
+
+验证完重启 OpenDesign（⌘Q 后重开），在 agent 选择器里选 "MiniMax Code CLI"。
+
+## 安装 Skill
+
+把 `skills/mcode-opendesign/` 整个目录复制到你的 skills 根目录：
+
+```bash
+cp -R skills/mcode-opendesign ~/.minimax/skills/
+```
+
+装好后 AI 助手会自动发现它。触发说法例如「让 OpenDesign 支持 mcode」「OpenDesign 里
+mcode 的图标只有一个 M 字母」「OpenDesign 接 MiniMax API Key 报 429」。
 
 ## 目录结构
 
@@ -24,40 +89,11 @@ skills/mcode-opendesign/          ← Skill 本体，复制到 skills 根目录�
     └── mcode-mascot.png          MiniMax Code 客户端吉祥物（备选图标）
 
 docs/
+├── images/                       README 用到的截图
 ├── integration-guide.md          完整调研与踩坑长文（三套方案对比）
 ├── mcode-runtime-def.ts          源码级 runtime def（方案 B）
 └── agents.local.json.example     profile 示例
 ```
-
-## 安装 Skill
-
-把 `skills/mcode-opendesign/` 整个目录复制到你的 skills 根目录：
-
-```bash
-# macOS / Linux
-cp -R skills/mcode-opendesign ~/.minimax/skills/
-```
-
-装好后 MiniMax Code 会自动发现它。触发说法例如「让 OpenDesign 支持 mcode」「OpenDesign 里
-mcode 的图标只有一个 M 字母」。
-
-## 快速开始
-
-```bash
-cd skills/mcode-opendesign
-
-# 1. 注册 agent（同时会建 ~/.local/bin/mcode 转发脚本，并实测 ACP 握手）
-python3 scripts/setup_mcode_agent.py
-
-# 2. 换正式图标（同步可写副本 + 打补丁 + 设环境变量 + 装 LaunchAgent + 清缓存 + 重启）
-python3 scripts/patch_agent_icon.py --restart
-
-# 3. 验证（用 OpenDesign 自己发布的 daemon 代码）
-node scripts/verify_with_shipped_code.mjs
-node scripts/verify_with_shipped_code.mjs --attach   # 再跑一轮真实 prompt
-```
-
-验证完重启 OpenDesign（⌘Q 后重开），在 agent 选择器里选 "MiniMax Code CLI"。
 
 ## 三层做法
 
