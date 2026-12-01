@@ -57,7 +57,7 @@ from pathlib import Path
 
 APP_DEFAULT = "/Applications/Open Design.app"
 AGENT_ID = "mcode"
-ASSET_DIR = Path(__file__).resolve().parent / "assets"
+ASSET_DIR = Path(__file__).resolve().parent.parent / "assets"
 COPY_DIR = Path.home() / ".open-design" / "web-standalone"
 BACKUP_DIR = Path.home() / ".open-design" / "icon-patch-backup"
 LAUNCH_AGENT = Path.home() / "Library" / "LaunchAgents" / "com.open-design.mcode-icon.plist"
